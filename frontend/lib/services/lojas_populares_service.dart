@@ -1,18 +1,19 @@
-import 'dart:async';
+import 'package:frontend/services/api_client.dart';
 
 class LojasPopularesService {
-  ///GET /api/home/lojas-populares (ordenadas por avaliação).
+  /// GET /api/lojas?ordem=avaliacao: lojas ordenadas pela nota média.
   static Future<List<Map<String, dynamic>>> fetchLojasPopulares() async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    final data = await ApiClient.get('/lojas', query: {'ordem': 'avaliacao'});
 
-    return [
-      {'id': 1, 'nome': 'Nena Snacks'},
-      {'id': 2, 'nome': 'Doces do João'},
-      {'id': 3, 'nome': 'Lanches do CCET'},
-      {'id': 4, 'nome': 'Cantina Central'},
-      {'id': 5, 'nome': 'Cantina Central'},
-      {'id': 6, 'nome': 'Cantina Central'},
-      {'id': 7, 'nome': 'Cantina Central'},
-    ];
+    return ApiClient.lista(data)
+        .map(
+          (loja) => <String, dynamic>{
+            'id': loja['id'],
+            'nome': loja['nome'],
+            'avaliacao': loja['avaliacao'],
+            'header': loja['header'],
+          },
+        )
+        .toList();
   }
 }

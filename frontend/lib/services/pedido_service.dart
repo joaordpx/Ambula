@@ -1,64 +1,32 @@
 import 'package:frontend/models/pedido.dart';
+import 'package:frontend/services/api_client.dart';
 import 'package:frontend/services/carrinho_service.dart';
 import 'package:frontend/models/local_entrega.dart';
 
 class PedidoService {
-  /// Lista mock de pedidos (vai ser substituída pelo backend depois).
-  ///
-  /// Repara que agora **todo pedido tem um `lojaId`**.
-  /// Isso é o que permite filtrar corretamente os pedidos
-  /// por loja no painel do vendedor.
-  static final List<Pedido> _pedidos = [
-    Pedido(
-      id: 1,
-      lojaId: 1,
-      lojaNome: 'Delícia de Cookie',
-      lojaImagemUrl: null,
-      clienteNome: 'João Silva',
-      clienteTelefone: '(38) 99999-0000',
-      localEntregaDescricao: 'Prédio 3 - CCET',
-      itens: [
-        PedidoItem(nomeProduto: 'Cookie de chocolate com gotas', quantidade: 2),
-      ],
-      total: 11.80,
-      status: PedidoStatus.novo,
-      criadoEm: DateTime.now().subtract(const Duration(minutes: 5)),
-    ),
-    Pedido(
-      id: 2,
-      lojaId: 2,
-      lojaNome: 'Delícia de Cookie',
-      lojaImagemUrl: null,
-      clienteNome: 'João Silva',
-      clienteTelefone: '(38) 99999-0000',
-      localEntregaDescricao: 'Prédio 3 - CCET',
-      itens: [
-        PedidoItem(nomeProduto: 'Cookie de chocolate com gotas', quantidade: 2),
-      ],
-      total: 11.80,
-      status: PedidoStatus.entregue,
-      criadoEm: DateTime.now().subtract(const Duration(hours: 1)),
-    ),
-    Pedido(
-      id: 3,
-      lojaId: 3,
-      lojaNome: 'Delícia de Cookie',
-      lojaImagemUrl: null,
-      clienteNome: 'João Silva',
-      clienteTelefone: '(38) 99999-0000',
-      localEntregaDescricao: 'Prédio 3 - CCET',
-      itens: [
-        PedidoItem(nomeProduto: 'Cookie de chocolate com gotas', quantidade: 2),
-      ],
-      total: 11.80,
-      status: PedidoStatus.cancelado,
-      criadoEm: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-  ];
+  /// Última lista carregada da API. As telas leem pelos getters abaixo
+  /// depois de chamar [carregarPedidosComprador] ou [carregarPedidosDaLoja].
+  static List<Pedido> _pedidos = [];
+
+  // ================== CARREGAMENTO ==================
+
+  /// GET /api/pedidos: pedidos do comprador logado.
+  static Future<List<Pedido>> carregarPedidosComprador() async {
+    final data = await ApiClient.get('/pedidos');
+    _pedidos = ApiClient.lista(data).map(Pedido.fromJson).toList();
+    return todos;
+  }
+
+  /// GET /api/lojas/{id}/pedidos: pedidos da loja do vendedor.
+  static Future<List<Pedido>> carregarPedidosDaLoja(int lojaId) async {
+    final data = await ApiClient.get('/lojas/$lojaId/pedidos');
+    _pedidos = ApiClient.lista(data).map(Pedido.fromJson).toList();
+    return todos;
+  }
 
   // ================== GETTERS COMUNS (COMPRADOR) ==================
 
-  /// Todos os pedidos (visão geral; em geral você NÃO usa isso direto em tela).
+  /// Todos os pedidos carregados.
   static List<Pedido> get todos => List.unmodifiable(_pedidos);
 
   /// Para tela do **comprador** – “Pedidos em andamento”
@@ -77,7 +45,6 @@ class PedidoService {
       .toList();
 
   // ================== GETTERS GENÉRICOS (KANBAN VENDEDOR) ==================
-  // Usados pelo HomeVendedorView atual
 
   /// Todos os pedidos com status "Novo"
   static List<Pedido> get pedidosNovos =>
@@ -96,7 +63,6 @@ class PedidoService {
       _pedidos.where((p) => p.status == PedidoStatus.entregue).toList();
 
   // ================== GETTERS PARA VENDEDOR (FILTRADOS POR LOJA) ==================
-  // Para quando o login do vendedor já souber qual é a lojaId
 
   /// Pedidos **novos** de uma loja específica – coluna "Novos" do kanban.
   static List<Pedido> pedidosNovosDaLoja(int lojaId) =>
@@ -114,22 +80,10 @@ class PedidoService {
   static List<Pedido> pedidosEntreguesDaLoja(int lojaId) =>
       pedidosEntregues.where((p) => p.lojaId == lojaId).toList();
 
-  // ================== MUTADORES ==================
+  // ================== CRIAÇÃO ==================
 
-  /// Adicionar um pedido manualmente (se precisar em algum teste).
-  static void adicionarPedido(Pedido pedido) {
-    _pedidos.insert(0, pedido);
-  }
-
-  /// Cria um novo pedido a partir do carrinho atual.
-  ///
-  /// Hoje: grava em memória (mock).
-  /// Futuro: isso aqui vira um POST pro backend, passando:
-  /// - loja_id,
-  /// - itens,
-  /// - valor total,
-  /// - local_entrega_id,
-  /// - dados do cliente, etc.
+  /// POST /api/pedidos a partir do carrinho atual. A API valida loja aberta
+  /// e estoque, e o banco dá baixa no estoque.
   static Future<Pedido> criarPedidoFromCart({
     required LocalEntrega localEntrega,
     String? clienteNome,
@@ -142,70 +96,58 @@ class PedidoService {
       throw Exception('Carrinho vazio ou loja não definida.');
     }
 
-    final novoPedido = Pedido(
-      id: DateTime.now().millisecondsSinceEpoch, // id mock por enquanto
-      lojaId: carrinho.lojaId!, // vínculo com a loja dona
-      lojaNome: carrinho.lojaNome ?? 'Loja',
-      lojaImagemUrl: null, // depois vem da API
-      clienteNome: clienteNome,
-      clienteTelefone: clienteTelefone,
-      localEntregaDescricao:
-          localEntrega.nome, // (poderá virar local_entrega_id)
-      itens: carrinho.itens
+    final data = await ApiClient.post('/pedidos', {
+      'loja_id': carrinho.lojaId,
+      'localizacao_id': localEntrega.id,
+      'itens': carrinho.itens
           .map(
-            (item) =>
-                PedidoItem(nomeProduto: item.nome, quantidade: item.quantidade),
+            (item) => {
+              'produto_id': item.produtoId,
+              'quantidade': item.quantidade,
+            },
           )
           .toList(),
-      total: carrinho.subtotal,
-      status: PedidoStatus.novo, // entra como "Novo" pro kanban
-      criadoEm: DateTime.now(),
-    );
+    });
 
-    _pedidos.insert(0, novoPedido);
-    return novoPedido;
+    final pedido = Pedido.fromJson(Map<String, dynamic>.from(data));
+    _pedidos.insert(0, pedido);
+    return pedido;
   }
 
   // ================== ATUALIZAÇÃO DE STATUS (PAINEL VENDEDOR) ==================
 
-  /// Helper interno pra achar pedido pelo id.
-  static Pedido _findById(int id) {
-    final index = _pedidos.indexWhere((p) => p.id == id);
-    if (index == -1) {
-      throw Exception('Pedido $id não encontrado.');
+  /// PATCH /api/pedidos/{id}/status e atualiza a lista em memória.
+  static Future<void> atualizarStatus(
+    int pedidoId,
+    PedidoStatus novoStatus,
+  ) async {
+    final data = await ApiClient.patch('/pedidos/$pedidoId/status', {
+      'status': novoStatus.slug,
+    });
+
+    final atualizado = Pedido.fromJson(Map<String, dynamic>.from(data));
+    final index = _pedidos.indexWhere((p) => p.id == pedidoId);
+    if (index != -1) {
+      _pedidos[index] = atualizado;
     }
-    return _pedidos[index];
   }
 
-  /// Atualiza o status de um pedido em memória.
-  ///
-  /// ⚠️ IMPORTANTE:
-  /// - Certifica que o `status` em `Pedido` **não seja `final`**,
-  ///   senão essa atribuição não compila.
-  /// - No backend real, isso aqui vira um PATCH/PUT tipo:
-  ///   `PATCH /api/pedidos/{id} { "status": "pronto" }`.
-  static void atualizarStatus(int pedidoId, PedidoStatus novoStatus) {
-    final pedido = _findById(pedidoId);
-    pedido.status = novoStatus;
-  }
+  /// Botão "Iniciar preparo" na coluna "Novos".
+  static Future<void> moverParaEmPreparo(int pedidoId) =>
+      atualizarStatus(pedidoId, PedidoStatus.emPreparo);
 
-  /// Exemplo: botão "Iniciar preparo" na coluna "Novos".
-  static void moverParaEmPreparo(int pedidoId) {
-    atualizarStatus(pedidoId, PedidoStatus.emPreparo);
-  }
+  /// Botão "Marcar como pronto" na coluna "Em preparo".
+  static Future<void> moverParaPronto(int pedidoId) =>
+      atualizarStatus(pedidoId, PedidoStatus.pronto);
 
-  /// Exemplo: botão "Marcar como pronto" na coluna "Em preparo".
-  static void moverParaPronto(int pedidoId) {
-    atualizarStatus(pedidoId, PedidoStatus.pronto);
-  }
+  /// Botão "Marcar como entregue" na coluna "Prontos".
+  static Future<void> moverParaEntregue(int pedidoId) =>
+      atualizarStatus(pedidoId, PedidoStatus.entregue);
 
-  /// Exemplo: botão "Marcar como entregue" na coluna "Prontos".
-  static void moverParaEntregue(int pedidoId) {
-    atualizarStatus(pedidoId, PedidoStatus.entregue);
-  }
+  /// Botão "Cancelar" (o estoque volta para a loja).
+  static Future<void> cancelarPedido(int pedidoId) =>
+      atualizarStatus(pedidoId, PedidoStatus.cancelado);
 
-  /// Exemplo: botão "Cancelar" (pode existir em "Novos" ou "Em preparo").
-  static void cancelarPedido(int pedidoId) {
-    atualizarStatus(pedidoId, PedidoStatus.cancelado);
-  }
+  /// Limpa a lista em memória (logout).
+  static void limpar() => _pedidos = [];
 }

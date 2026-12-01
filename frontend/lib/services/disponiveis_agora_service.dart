@@ -1,44 +1,24 @@
-import 'dart:convert';
+import 'package:frontend/common/imagem_padrao.dart';
+import 'package:frontend/services/api_client.dart';
 
 class DisponiveisAgoraService {
+  /// GET /api/produtos?aberta=1: produtos de lojas abertas agora.
   static Future<List<Map<String, dynamic>>> fetchDisponiveisAgora() async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    final data = await ApiClient.get('/produtos', query: {'aberta': 1});
 
-    const mockJson = '''
-    [
-      {
-        "id": 1,
-        "nome": "Cookie Caseiro",
-        "imagem": "https://picsum.photos/300",
-        "ambulante": {
-          "nome": "Maria doces",
-          "foto": "https://i.pravatar.cc/150?img=12"
+    return ApiClient.lista(data).take(10).map((produto) {
+      final loja = Map<String, dynamic>.from(produto['loja'] ?? {});
+      return <String, dynamic>{
+        'id': produto['id'],
+        'loja_id': produto['loja_id'],
+        'nome': produto['nome'],
+        'imagem': ImagemPadrao.produto(produto['imagem'], produto['id']),
+        'ambulante': {
+          'nome': loja['nome'] ?? '',
+          'foto': ImagemPadrao.loja(loja['header'], loja['id']),
         },
-        "status_loja": "aberto"
-      },
-      {
-        "id": 2,
-        "nome": "Brownie Tradicional",
-        "imagem": "https://picsum.photos/301",
-        "ambulante": {
-          "nome": "Doces do João",
-          "foto": "https://i.pravatar.cc/150?img=24"
-        },
-        "status_loja": "aberto"
-      },
-      {
-        "id": 3,
-        "nome": "Café Gelado",
-        "imagem": "https://picsum.photos/302",
-        "ambulante": {
-          "nome": "Café da Lu",
-          "foto": "https://i.pravatar.cc/150?img=35"
-        },
-        "status_loja": "aberto"
-      }
-    ]
-    ''';
-
-    return List<Map<String, dynamic>>.from(jsonDecode(mockJson));
+        'status_loja': loja['aberta'] == true ? 'aberto' : 'fechado',
+      };
+    }).toList();
   }
 }

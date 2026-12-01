@@ -1,17 +1,10 @@
-import 'dart:async';
 import 'package:frontend/models/categoria_produto.dart';
+import 'package:frontend/services/api_client.dart';
 
 class CategoriaProdutoService {
-  ///GET /api/categorias-produto
+  /// GET /api/categorias
   static Future<List<CategoriaProduto>> fetchCategorias() async {
-    await Future.delayed(const Duration(milliseconds: 500));
-    return const [
-      CategoriaProduto(id: 1, descricao: 'Bebidas'),
-      CategoriaProduto(id: 2, descricao: 'Salgados'),
-      CategoriaProduto(id: 3, descricao: 'Sobremesas'),
-      CategoriaProduto(id: 4, descricao: 'Promoções'),
-      CategoriaProduto(id: 5, descricao: 'Lanches'),
-      CategoriaProduto(id: 6, descricao: 'Café'),
-    ];
+    final data = await ApiClient.get('/categorias');
+    return ApiClient.lista(data).map(CategoriaProduto.fromJson).toList();
   }
 }

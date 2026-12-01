@@ -1,29 +1,19 @@
-import 'dart:async';
+import 'package:frontend/services/api_client.dart';
 
 class MaisAmadosService {
-  /// GET /api/home/mais-amados (ou algo assim).
+  /// GET /api/produtos/mais-amados: produtos mais pedidos.
   static Future<List<Map<String, dynamic>>> fetchMaisAmados() async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    final data = await ApiClient.get('/produtos/mais-amados');
 
-    return [
-      {
-        'id': 1,
-        'nomeProduto': 'Cookie de Chocolate',
-        'nomeAmbulante': 'Nena Snacks',
-        'lojaAberta': true,
-      },
-      {
-        'id': 2,
-        'nomeProduto': 'Brownie da Casa',
-        'nomeAmbulante': 'Doces do João',
-        'lojaAberta': false,
-      },
-      {
-        'id': 3,
-        'nomeProduto': 'Suco Natural',
-        'nomeAmbulante': 'Ambulante da Bio',
-        'lojaAberta': true,
-      },
-    ];
+    return ApiClient.lista(data).map((produto) {
+      final loja = Map<String, dynamic>.from(produto['loja'] ?? {});
+      return <String, dynamic>{
+        'id': produto['id'],
+        'lojaId': produto['loja_id'],
+        'nomeProduto': produto['nome'],
+        'nomeAmbulante': loja['nome'] ?? '',
+        'lojaAberta': loja['aberta'] == true,
+      };
+    }).toList();
   }
 }

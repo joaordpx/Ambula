@@ -2,11 +2,12 @@ import 'dart:async';
 import 'package:frontend/models/loja.dart';
 import 'package:frontend/models/produto.dart';
 import 'package:frontend/models/loja_detalhe.dart';
+import 'package:frontend/services/api_client.dart';
 
 class LojaService {
   LojaService();
 
-  /// 🔹 Mock de "loja atual" do usuário logado
+  /// Loja do usuário logado (preenchida no login, no /minha-loja ou ao criar).
   static Loja? _lojaAtual;
 
   /// Getter simples para outras telas (perfil, etc.)
@@ -15,138 +16,143 @@ class LojaService {
   /// Indica se o usuário já possui loja criada
   static bool get hasLoja => _lojaAtual != null;
 
-  /// Lista de produtos mock usada em detalhes / cardápio
-  static final List<Produto> _produtosMock = <Produto>[
-    Produto(
-      id: 1,
-      lojaId: 1,
-      nome: 'Chocolate com Gotas de Chocolate ao Leite',
-      descricao:
-          'Um clássico irresistível! Massa macia, muitas gotas de chocolate ao leite e aquele cheirinho que toma conta do corredor.',
-      preco: 6.50,
-      imagem:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-    ),
-    Produto(
-      id: 2,
-      lojaId: 1,
-      nome: 'Cookie de Doce de Leite com Flor de Sal',
-      descricao:
-          'Equilíbrio perfeito entre o doce de leite cremoso e o toque de flor de sal. Ideal pra acompanhar um café.',
-      preco: 7.00,
-      imagem:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-    ),
-    Produto(
-      id: 3,
-      lojaId: 1,
-      nome: 'Cookie de Nutella Recheado',
-      descricao:
-          'Casquinha crocante por fora, coração cremoso de Nutella por dentro. Servido levemente aquecido.',
-      preco: 8.00,
-      imagem:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-    ),
-    Produto(
-      id: 4,
-      lojaId: 1,
-      nome: 'Combo 4 Cookies Sortidos',
-      descricao:
-          'Escolha seus sabores favoritos e monte seu combo pra dividir (ou não) com os amigos.',
-      preco: 24.00,
-      imagem:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-    ),
-  ];
+  /// Guarda a loja que veio no login/me (ou limpa no logout).
+  static void definirLojaAtual(Map<String, dynamic>? json) {
+    _lojaAtual = json == null ? null : Loja.fromJson(_comStatus(json));
+  }
 
-  /// 🔹 Cria/registrar uma loja em memória (mock) — usado na CriarLojaView
-  static Future<Loja> criarLojaMock({
+  /// POST /api/lojas: cria a loja do usuário logado (usado na CriarLojaView)
+  static Future<Loja> criarLoja({
     required String nome,
     required String descricao,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    final data = await ApiClient.post('/lojas', {
+      'nome': nome,
+      'descricao': descricao,
+    });
 
-    final novaLoja = Loja(
-      id: DateTime.now().millisecondsSinceEpoch,
-      nome: nome,
-      header:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-      descricao: descricao,
-      avaliacao: 0.0,
-      disponivelAgora: true,
-    );
-
-    _lojaAtual = novaLoja;
-    return novaLoja;
-  }
-
-  /// Garante que temos uma loja mock em memória.
-  /// - Se o usuário já criou uma loja (criarLojaMock), reaproveita.
-  /// - Se não, cai no mock padrão "Delícia de Cookie".
-  static Loja _ensureLoja(int lojaId) {
-    if (_lojaAtual != null) {
-      return _lojaAtual!;
-    }
-
-    _lojaAtual = Loja(
-      id: lojaId,
-      nome: 'Delícia de Cookie',
-      header:
-          'https://images.pexels.com/photos/230325/pexels-photo-230325.jpeg',
-      descricao:
-          'Oi! Eu sou apaixonado por transformar momentos simples em pequenos prazeres doces. '
-          'No Delícia de Cookie, preparo cookies fresquinhos todos os dias, com ingredientes selecionados '
-          'e muito carinho para adoçar sua rotina no campus.',
-      avaliacao: 4.8,
-      disponivelAgora: true,
-    );
-
+    _lojaAtual = Loja.fromJson(Map<String, dynamic>.from(data));
     return _lojaAtual!;
   }
 
-  /// Usado na tela de detalhes da loja (comprador) e também no painel/config do vendedor
+  /// GET /api/lojas/{id}: loja com o cardápio. Usado na tela de detalhes
+  /// da loja (comprador) e também no painel/config do vendedor.
   Future<LojaDetalhe> getDetalhesLoja(int lojaId) async {
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    final loja = _ensureLoja(lojaId);
-
-    return LojaDetalhe(loja: loja, produtos: List.unmodifiable(_produtosMock));
+    final data = Map<String, dynamic>.from(
+      await ApiClient.get('/lojas/$lojaId'),
+    );
+    return _detalhe(data);
   }
 
-  /// Pega apenas o objeto Loja (sem cardápio)
-  Future<Loja> getMinhaLoja(int lojaId) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return _ensureLoja(lojaId);
+  /// GET /api/minha-loja: loja do usuário logado (sem cardápio)
+  Future<Loja> getMinhaLoja() async {
+    final data = Map<String, dynamic>.from(await ApiClient.get('/minha-loja'));
+    _lojaAtual = Loja.fromJson(data);
+    return _lojaAtual!;
   }
 
-  /// Atualiza a flag "disponível agora" (abrir/fechar loja)
+  /// Abre/fecha a loja para pedidos
   Future<Loja> atualizarDisponibilidade({
     required int lojaId,
     required bool aberta,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 250));
-
-    final atual = _ensureLoja(lojaId);
-    // se você criou copyWith em Loja, pode usar:
-    _lojaAtual = atual.copyWith(disponivelAgora: aberta);
-
-    return _lojaAtual!;
+  }) {
+    return _atualizar(lojaId, {'aberta': aberta});
   }
 
-  /// Atualiza nome e/ou descrição da loja (mock)
+  /// Atualiza nome e/ou descrição da loja
   Future<Loja> atualizarDadosLoja({
     required int lojaId,
     String? nome,
     String? descricao,
+    bool? aberta,
+  }) {
+    return _atualizar(lojaId, {
+      if (nome != null) 'nome': nome,
+      if (descricao != null) 'descricao': descricao,
+      if (aberta != null) 'aberta': aberta,
+    });
+  }
+
+  // ================== CARDÁPIO ==================
+
+  /// POST /api/lojas/{id}/produtos
+  Future<Produto> criarProduto({
+    required int lojaId,
+    required String nome,
+    required String descricao,
+    required double preco,
+    required int categoriaId,
+    required int quantidade,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    final data = await ApiClient.post('/lojas/$lojaId/produtos', {
+      'nome': nome,
+      'descricao': descricao,
+      'valor': preco,
+      'categoria_produto_id': categoriaId,
+      'quantidade': quantidade,
+    });
+    return Produto.fromJson(Map<String, dynamic>.from(data));
+  }
 
-    final atual = _ensureLoja(lojaId);
-    _lojaAtual = atual.copyWith(
-      nome: nome ?? atual.nome,
-      descricao: descricao ?? atual.descricao,
+  /// PATCH /api/lojas/{id}/produtos/{produto} e, se vier, o estoque
+  Future<Produto> atualizarProduto({
+    required int lojaId,
+    required int produtoId,
+    required String nome,
+    required String descricao,
+    required double preco,
+    required int categoriaId,
+    int? quantidade,
+  }) async {
+    dynamic data = await ApiClient.patch('/lojas/$lojaId/produtos/$produtoId', {
+      'nome': nome,
+      'descricao': descricao,
+      'valor': preco,
+      'categoria_produto_id': categoriaId,
+    });
+
+    if (quantidade != null) {
+      data = await ApiClient.put('/lojas/$lojaId/produtos/$produtoId/estoque', {
+        'quantidade': quantidade,
+      });
+    }
+
+    return Produto.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// DELETE /api/lojas/{id}/produtos/{produto}: tira do cardápio
+  Future<void> removerProduto({required int lojaId, required int produtoId}) {
+    return ApiClient.delete('/lojas/$lojaId/produtos/$produtoId');
+  }
+
+  Future<Loja> _atualizar(int lojaId, Map<String, dynamic> campos) async {
+    final data = Map<String, dynamic>.from(
+      await ApiClient.patch('/lojas/$lojaId', campos),
     );
+    final loja = Loja.fromJson(data);
+    if (_lojaAtual == null || _lojaAtual!.id == loja.id) {
+      _lojaAtual = loja;
+    }
+    return loja;
+  }
 
-    return _lojaAtual!;
+  static LojaDetalhe _detalhe(Map<String, dynamic> data) {
+    final produtos = ApiClient.lista(
+      data['produtos'],
+    ).map(Produto.fromJson).toList();
+    return LojaDetalhe(loja: Loja.fromJson(data), produtos: produtos);
+  }
+
+  /// A loja que vem dentro do usuário (login/me) é o model cru, com
+  /// "status" booleano; a do LojaResource já vem como 'aberta'/'fechada'.
+  static Map<String, dynamic> _comStatus(Map<String, dynamic> json) {
+    final status = json['status'];
+    if (status is bool || status is int) {
+      return {
+        ...json,
+        'status': (status == true || status == 1) ? 'aberta' : 'fechada',
+      };
+    }
+    return json;
   }
 }
