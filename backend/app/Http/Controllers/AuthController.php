@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -45,13 +45,14 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (!Auth::attempt($credentials)) {
+        // Confere a senha sem abrir sessão web: a API é autenticada só por token
+        $user = User::where('email', $credentials['email'])->first();
+
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'message' => 'Credenciais invalidas.',
             ], 401);
         }
-
-        $user = Auth::user();
 
         $user->load('loja');
 
@@ -65,9 +66,12 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $user = $request->user();
+        $token = $request->user()->currentAccessToken();
 
-        $user->currentAccessToken()->delete();
+        // Sessões stateful (SPA) usam TransientToken, que não fica no banco
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
 
         return response()->json([
             'message' => 'Logout realizado com sucesso.',
