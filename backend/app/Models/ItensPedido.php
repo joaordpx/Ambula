@@ -15,6 +15,11 @@ class ItensPedido extends Model
         'pedido_id',
         'produto_id',
         'quantidade',
+        'valor_unitario',
+    ];
+
+    protected $casts = [
+        'valor_unitario' => 'float',
     ];
 
     public function pedido()

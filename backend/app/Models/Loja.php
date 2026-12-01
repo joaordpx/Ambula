@@ -21,6 +21,11 @@ class Loja extends Model
         'user_id',
     ];
 
+    protected $casts = [
+        'status' => 'boolean',
+        'avaliacao' => 'float',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -39,6 +44,16 @@ class Loja extends Model
     public function estoques()
     {
         return $this->hasMany(Estoque::class);
+    }
+
+    /**
+     * Cardápio da loja: produtos ligados a ela pela tabela de estoque.
+     */
+    public function produtos()
+    {
+        return $this->belongsToMany(Produto::class, 'estoque')
+            ->withPivot('id', 'quantidade')
+            ->withTimestamps();
     }
 
     public function avaliacoes()

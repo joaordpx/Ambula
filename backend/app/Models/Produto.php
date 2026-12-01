@@ -19,6 +19,10 @@ class Produto extends Model
         'categoria_produto_id',
     ];
 
+    protected $casts = [
+        'valor' => 'float',
+    ];
+
     public function categoria()
     {
         return $this->belongsTo(CategoriaProduto::class, 'categoria_produto_id');

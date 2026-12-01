@@ -13,6 +13,14 @@ class Localizacao extends Model
 
     protected $fillable = [
         'descricao',
+        'referencia',
+        'latitude',
+        'longitude',
+    ];
+
+    protected $casts = [
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     public function users()

@@ -16,6 +16,7 @@ class Pedido extends Model
         'status_pedido_id',
         'loja_id',
         'pagamento',
+        'localizacao_id',
     ];
 
     protected $casts = [
@@ -35,6 +36,11 @@ class Pedido extends Model
     public function status()
     {
         return $this->belongsTo(StatusPedido::class, 'status_pedido_id');
+    }
+
+    public function localEntrega()
+    {
+        return $this->belongsTo(Localizacao::class, 'localizacao_id');
     }
 
     public function itens()

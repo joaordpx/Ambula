@@ -163,17 +163,18 @@ class DemoSeeder extends Seeder
             'loja_id' => $loja->id,
             'status_pedido_id' => $statusId,
             'pagamento' => $pago,
+            // entrega no mesmo ponto onde a loja fica
+            'localizacao_id' => $loja->localizacao_id,
         ]);
 
         foreach ($itens as $nome => $quantidade) {
-            $produtoId = Estoque::where('loja_id', $loja->id)
-                ->whereHas('produto', fn ($q) => $q->where('nome', $nome))
-                ->value('produto_id');
+            $produto = $loja->produtos()->where('nome', $nome)->firstOrFail();
 
             ItensPedido::create([
                 'pedido_id' => $pedido->id,
-                'produto_id' => $produtoId,
+                'produto_id' => $produto->id,
                 'quantidade' => $quantidade,
+                'valor_unitario' => $produto->valor,
             ]);
         }
 
