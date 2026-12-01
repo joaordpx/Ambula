@@ -18,16 +18,15 @@ O repositório tem duas partes: o app em Flutter (`frontend/`) e a API REST em L
 
 ## Screenshots
 
-<!-- Salve os prints em docs/screenshots/ e troque cada célula por
-     <img src="docs/screenshots/NOME.png" width="220"> -->
+Telas capturadas da versão web do app, rodando contra a API local com os dados do seeder.
 
-| Login | Home do comprador | Loja e cardápio |
-|:---:|:---:|:---:|
-| *em breve* | *em breve* | *em breve* |
+| Login | Home do comprador | Loja e cardápio | Carrinho |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/login.jpg" width="200"> | <img src="docs/screenshots/home.jpg" width="200"> | <img src="docs/screenshots/loja.jpg" width="200"> | <img src="docs/screenshots/carrinho.jpg" width="200"> |
 
-| Carrinho e local de entrega | Meus pedidos | Painel do vendedor |
-|:---:|:---:|:---:|
-| *em breve* | *em breve* | *em breve* |
+| Local de entrega | Finalizar pedido | Meus pedidos | Painel do vendedor |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/local-entrega.jpg" width="200"> | <img src="docs/screenshots/finalizar-pedido.jpg" width="200"> | <img src="docs/screenshots/pedidos.jpg" width="200"> | <img src="docs/screenshots/painel-vendedor.jpg" width="200"> |
 
 ## Funcionalidades
 
