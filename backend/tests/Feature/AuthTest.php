@@ -59,6 +59,13 @@ class AuthTest extends TestCase
         $this->getJson('/api/me')->assertUnauthorized();
     }
 
+    public function test_api_responde_401_em_json_mesmo_sem_header_accept(): void
+    {
+        $this->get('/api/me')
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Unauthenticated.']);
+    }
+
     public function test_rota_de_debug_nao_existe(): void
     {
         $this->getJson('/api/debug-path')->assertNotFound();
