@@ -79,7 +79,10 @@ class _LoginViewState extends State<LoginView> {
                 .toString();
       }
 
-      // fallback: se o back não mandar loja, usamos a loja criada via mock
+      // guarda a loja do usuário (ou limpa a de um login anterior)
+      LojaService.definirLojaAtual(loja);
+
+      // fallback: se o back não mandar loja, usa a loja já carregada
       if (loja == null && LojaService.lojaAtual != null) {
         final l = LojaService.lojaAtual!;
         lojaId = l.id;

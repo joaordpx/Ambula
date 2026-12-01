@@ -31,7 +31,7 @@ class _CriarLojaViewState extends State<CriarLojaView> {
     setState(() => _isSaving = true);
 
     try {
-      await LojaService.criarLojaMock(
+      final loja = await LojaService.criarLoja(
         nome: _nomeController.text.trim(),
         descricao: _descricaoController.text.trim(),
       );
@@ -44,7 +44,9 @@ class _CriarLojaViewState extends State<CriarLojaView> {
 
       // Vai direto pro painel do vendedor
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeVendedorView()),
+        MaterialPageRoute(
+          builder: (_) => HomeVendedorView(lojaId: loja.id, lojaNome: loja.nome),
+        ),
       );
     } catch (e) {
       if (!mounted) return;

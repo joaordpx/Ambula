@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/common/color_extension.dart';
 import 'package:frontend/models/pedido.dart';
+import 'package:frontend/services/loja_service.dart';
 import 'package:frontend/services/pedido_service.dart';
 import 'package:frontend/view/config_loja_view.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,11 +17,48 @@ class HomeVendedorView extends StatefulWidget {
 }
 
 class _HomeVendedorViewState extends State<HomeVendedorView> {
-  int get _lojaIdExibicao => widget.lojaId ?? 1;
+  int get _lojaIdExibicao => widget.lojaId ?? LojaService.lojaAtual?.id ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarPedidos();
+  }
+
+  /// GET /api/lojas/{id}/pedidos
+  Future<void> _carregarPedidos() async {
+    try {
+      await PedidoService.carregarPedidosDaLoja(_lojaIdExibicao);
+      if (mounted) setState(() {});
+    } catch (e) {
+      _mostrarErro(e);
+    }
+  }
+
+  /// Executa a mudança de etapa na API e redesenha o painel.
+  Future<void> _mudarStatus(Future<void> Function() acao) async {
+    try {
+      await acao();
+      if (mounted) setState(() {});
+    } catch (e) {
+      _mostrarErro(e);
+    }
+  }
+
+  void _mostrarErro(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(e.toString())));
+  }
 
   String get _lojaNomeExibicao {
     if (widget.lojaNome != null && widget.lojaNome!.trim().isNotEmpty) {
       return widget.lojaNome!;
+    }
+    final lojaAtual = LojaService.lojaAtual;
+    if (lojaAtual != null && lojaAtual.id == _lojaIdExibicao) {
+      return lojaAtual.nome;
     }
     final todos = PedidoService.todos;
     final daLoja = todos.where((p) => p.lojaId == _lojaIdExibicao).toList();
@@ -293,11 +331,8 @@ class _HomeVendedorViewState extends State<HomeVendedorView> {
       case PedidoStatus.novo:
         actions = [
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                PedidoService.moverParaEmPreparo(pedido.id);
-              });
-            },
+            onPressed: () =>
+                _mudarStatus(() => PedidoService.moverParaEmPreparo(pedido.id)),
             style: ElevatedButton.styleFrom(
               backgroundColor: TColor.primary,
               foregroundColor: Colors.white,
@@ -310,11 +345,8 @@ class _HomeVendedorViewState extends State<HomeVendedorView> {
             child: const Text('Iniciar preparo'),
           ),
           TextButton(
-            onPressed: () {
-              setState(() {
-                PedidoService.cancelarPedido(pedido.id);
-              });
-            },
+            onPressed: () =>
+                _mudarStatus(() => PedidoService.cancelarPedido(pedido.id)),
             child: Text(
               'Cancelar',
               style: GoogleFonts.inter(fontSize: 13, color: TColor.accent),
@@ -326,11 +358,8 @@ class _HomeVendedorViewState extends State<HomeVendedorView> {
       case PedidoStatus.emPreparo:
         actions = [
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                PedidoService.moverParaPronto(pedido.id);
-              });
-            },
+            onPressed: () =>
+                _mudarStatus(() => PedidoService.moverParaPronto(pedido.id)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
               foregroundColor: Colors.white,
@@ -348,11 +377,8 @@ class _HomeVendedorViewState extends State<HomeVendedorView> {
       case PedidoStatus.pronto:
         actions = [
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                PedidoService.moverParaEntregue(pedido.id);
-              });
-            },
+            onPressed: () =>
+                _mudarStatus(() => PedidoService.moverParaEntregue(pedido.id)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
               foregroundColor: Colors.white,

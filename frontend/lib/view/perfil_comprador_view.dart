@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:frontend/common/color_extension.dart';
 import 'package:frontend/models/loja.dart';
 import 'package:frontend/services/auth_service.dart';
+import 'package:frontend/services/carrinho_service.dart';
 import 'package:frontend/services/loja_service.dart';
+import 'package:frontend/services/pedido_service.dart';
 import 'package:frontend/view/home_vendedor_view.dart';
 import 'package:frontend/view/criar_loja_view.dart';
 import 'package:frontend/view/editar_conta_view.dart';
@@ -198,8 +200,13 @@ class _PerfilCompradorViewState extends State<PerfilCompradorView> {
                 width: double.infinity,
                 height: 44,
                 child: OutlinedButton(
-                  onPressed: () {
-                    AuthService.setToken('');
+                  onPressed: () async {
+                    // revoga o token na API e limpa os dados em memória
+                    await AuthService.logout();
+                    LojaService.definirLojaAtual(null);
+                    PedidoService.limpar();
+                    CarrinhoService.clear();
+                    if (!context.mounted) return;
                     Navigator.of(context).popUntil((route) => route.isFirst);
                   },
                   style: OutlinedButton.styleFrom(

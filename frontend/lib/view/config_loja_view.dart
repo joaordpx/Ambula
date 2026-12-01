@@ -24,6 +24,8 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
   late TextEditingController _nomeController;
   late TextEditingController _descricaoController;
 
+  late final int _lojaId;
+
   bool _recebendoPedidos = true;
   bool _salvando = false;
   bool _inicializado = false;
@@ -43,13 +45,12 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
     _nomeController = TextEditingController();
     _descricaoController = TextEditingController();
 
-    // escolhe um id de loja pra carregar:
-    final int lojaId =
-        widget.lojaId ?? LojaService.lojaAtual?.id ?? 1; // mock se nada vier
+    // loja recebida pela tela ou a do usuário logado
+    _lojaId = widget.lojaId ?? LojaService.lojaAtual?.id ?? 0;
 
-    _futureDetalhe = _lojaService.getDetalhesLoja(lojaId);
+    _futureDetalhe = _lojaService.getDetalhesLoja(_lojaId);
 
-    // carrega categorias uma vez (mock -> futuro: GET /categorias-produto)
+    // carrega categorias uma vez (GET /api/categorias)
     _carregarCategorias();
   }
 
@@ -103,15 +104,24 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
 
     setState(() => _salvando = true);
 
-    // aqui, no futuro, entra o PUT/POST no backend.
-    await Future.delayed(const Duration(milliseconds: 500));
+    String mensagem = 'Dados da loja salvos.';
+    try {
+      await _lojaService.atualizarDadosLoja(
+        lojaId: _lojaId,
+        nome: nome,
+        descricao: desc,
+        aberta: _recebendoPedidos,
+      );
+    } catch (e) {
+      mensagem = e.toString();
+    }
 
     if (!mounted) return;
     setState(() => _salvando = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Dados da loja salvos (mock).')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
   @override
@@ -243,9 +253,20 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
                     Switch(
                       value: _recebendoPedidos,
                       activeColor: TColor.primary,
-                      onChanged: (value) {
+                      onChanged: (value) async {
                         setState(() => _recebendoPedidos = value);
-                        // LojaService.atualizarDisponibilidade(...); // no futuro
+                        try {
+                          await _lojaService.atualizarDisponibilidade(
+                            lojaId: _lojaId,
+                            aberta: value,
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+                          setState(() => _recebendoPedidos = !value);
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(e.toString())),
+                          );
+                        }
                       },
                     ),
                   ],
@@ -364,6 +385,10 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
     final precoCtrl = TextEditingController(
       text: produtoExistente != null ? produtoExistente.preco.toString() : '',
     );
+    final estoqueCtrl = TextEditingController(
+      text: (produtoExistente?.quantidadeEstoque ?? 0).toString(),
+    );
+    bool enviando = false;
 
     // tenta descobrir categoria selecionada (edição) a partir do texto
     CategoriaProduto? categoriaInicial;
@@ -430,6 +455,15 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
                   ),
                   const SizedBox(height: 8),
 
+                  TextField(
+                    controller: estoqueCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Quantidade em estoque',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
                   // 🔹 SELECT de categoria baseado em CategoriaProdutoService
                   DropdownButtonFormField<CategoriaProduto>(
                     value: categoriaSelecionada,
@@ -455,7 +489,9 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
                     width: double.infinity,
                     height: 44,
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: enviando
+                          ? null
+                          : () async {
                         final nome = nomeCtrl.text.trim();
                         final desc = descCtrl.text.trim();
                         final precoStr = precoCtrl.text
@@ -492,39 +528,63 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
                           return;
                         }
 
-                        final catDescricao =
-                            categoriaSelecionada!.descricao; // texto exibido
+                        final quantidade = int.tryParse(estoqueCtrl.text.trim());
+                        if (quantidade == null || quantidade < 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Quantidade em estoque inválida.'),
+                            ),
+                          );
+                          return;
+                        }
 
-                        setState(() {
+                        final categoriaId = categoriaSelecionada!.id;
+
+                        setModalState(() => enviando = true);
+
+                        try {
+                          final Produto salvo;
                           if (isEdicao) {
-                            final idx = _produtos.indexOf(produtoExistente!);
-                            if (idx != -1) {
-                              _produtos[idx] = Produto(
-                                id: produtoExistente.id,
-                                lojaId: produtoExistente.lojaId,
-                                nome: nome,
-                                descricao: desc,
-                                preco: preco,
-                                imagem: produtoExistente.imagem,
-                                categoria: catDescricao,
-                              );
-                            }
+                            salvo = await _lojaService.atualizarProduto(
+                              lojaId: _lojaId,
+                              produtoId: produtoExistente.id,
+                              nome: nome,
+                              descricao: desc,
+                              preco: preco,
+                              categoriaId: categoriaId,
+                              quantidade: quantidade,
+                            );
                           } else {
-                            _produtos.add(
-                              Produto(
-                                id: DateTime.now().millisecondsSinceEpoch,
-                                lojaId: widget.lojaId ?? 1,
-                                nome: nome,
-                                descricao: desc,
-                                preco: preco,
-                                imagem: null,
-                                categoria: catDescricao,
-                              ),
+                            salvo = await _lojaService.criarProduto(
+                              lojaId: _lojaId,
+                              nome: nome,
+                              descricao: desc,
+                              preco: preco,
+                              categoriaId: categoriaId,
+                              quantidade: quantidade,
                             );
                           }
-                        });
 
-                        Navigator.of(context).pop();
+                          if (!mounted) return;
+                          setState(() {
+                            final idx = _produtos.indexWhere(
+                              (p) => p.id == salvo.id,
+                            );
+                            if (idx != -1) {
+                              _produtos[idx] = salvo;
+                            } else {
+                              _produtos.add(salvo);
+                            }
+                          });
+
+                          if (context.mounted) Navigator.of(context).pop();
+                        } catch (e) {
+                          setModalState(() => enviando = false);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString())),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: TColor.primary,
@@ -640,10 +700,20 @@ class _ConfigLojaViewState extends State<ConfigLojaView> {
               ),
               IconButton(
                 icon: const Icon(Icons.delete_outline, size: 18),
-                onPressed: () {
-                  setState(() {
-                    _produtos.remove(produto);
-                  });
+                onPressed: () async {
+                  try {
+                    await _lojaService.removerProduto(
+                      lojaId: _lojaId,
+                      produtoId: produto.id,
+                    );
+                    if (!mounted) return;
+                    setState(() => _produtos.remove(produto));
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString())),
+                    );
+                  }
                 },
               ),
             ],

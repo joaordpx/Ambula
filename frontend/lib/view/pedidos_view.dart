@@ -5,8 +5,33 @@ import 'package:frontend/models/pedido.dart';
 import 'package:frontend/services/pedido_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class PedidosView extends StatelessWidget {
+class PedidosView extends StatefulWidget {
   const PedidosView({super.key});
+
+  @override
+  State<PedidosView> createState() => _PedidosViewState();
+}
+
+class _PedidosViewState extends State<PedidosView> {
+  bool _carregando = true;
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  /// GET /api/pedidos
+  Future<void> _carregar() async {
+    try {
+      await PedidoService.carregarPedidosComprador();
+      _erro = null;
+    } catch (e) {
+      _erro = e.toString();
+    }
+    if (mounted) setState(() => _carregando = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +52,23 @@ class PedidosView extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
+      body: _carregando
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+        onRefresh: _carregar,
+        child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_erro != null) ...[
+              Text(
+                _erro!,
+                style: GoogleFonts.inter(fontSize: 14, color: TColor.accent),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (emAndamento.isNotEmpty) ...[
               Text(
                 'Pedidos em Andamento',
@@ -73,6 +110,7 @@ class PedidosView extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }
