@@ -9,6 +9,31 @@ import 'package:frontend/common/color_extension.dart';
 /// - cancelado: cancelado por alguma das partes
 enum PedidoStatus { novo, emPreparo, pronto, entregue, cancelado }
 
+/// Valores de "status" usados pela API.
+extension PedidoStatusApi on PedidoStatus {
+  String get slug {
+    switch (this) {
+      case PedidoStatus.novo:
+        return 'novo';
+      case PedidoStatus.emPreparo:
+        return 'em_preparo';
+      case PedidoStatus.pronto:
+        return 'pronto';
+      case PedidoStatus.entregue:
+        return 'entregue';
+      case PedidoStatus.cancelado:
+        return 'cancelado';
+    }
+  }
+
+  static PedidoStatus fromSlug(String? slug) {
+    return PedidoStatus.values.firstWhere(
+      (s) => s.slug == slug,
+      orElse: () => PedidoStatus.novo,
+    );
+  }
+}
+
 class PedidoItem {
   final String nomeProduto;
   final int quantidade;
@@ -43,6 +68,40 @@ class Pedido {
     this.clienteTelefone,
     this.localEntregaDescricao,
   });
+
+  /// Formato do PedidoResource da API
+  factory Pedido.fromJson(Map<String, dynamic> json) {
+    final loja = Map<String, dynamic>.from(json['loja'] ?? {});
+    final cliente = Map<String, dynamic>.from(json['cliente'] ?? {});
+    final local = json['local_entrega'];
+    final itens = (json['itens'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) => PedidoItem(
+            nomeProduto: (item['nome_produto'] ?? '').toString(),
+            quantidade: (item['quantidade'] as num?)?.toInt() ?? 0,
+          ),
+        )
+        .toList();
+
+    return Pedido(
+      id: json['id'] as int,
+      lojaId: loja['id'] as int,
+      lojaNome: (loja['nome'] ?? '').toString(),
+      lojaImagemUrl: loja['header'] as String?,
+      itens: itens,
+      total: (json['total'] as num?)?.toDouble() ?? 0,
+      status: PedidoStatusApi.fromSlug(json['status'] as String?),
+      criadoEm:
+          DateTime.tryParse(json['criado_em']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
+      clienteNome: cliente['nome'] as String?,
+      clienteTelefone: cliente['telefone'] as String?,
+      localEntregaDescricao: local is Map
+          ? local['descricao'] as String?
+          : null,
+    );
+  }
 
   String get statusTexto {
     switch (status) {
