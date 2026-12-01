@@ -354,15 +354,3 @@ cd frontend && flutter test --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
 | Editar conta | 🚧 a tela existe, mas ainda não salva na API |
 | Histórico de pedidos do vendedor e botões "Ver mais" da home | 🚧 ainda não implementados |
 | Fotos de produtos e lojas | 🚧 não há upload; o app mostra imagens de exemplo |
-
-## Próximos passos
-
-- [ ] Ambiente com Docker (API + MySQL) e rodar os testes também em MySQL
-- [ ] Deploy da API
-- [ ] Tela de avaliação do pedido no app
-- [ ] Endpoint para editar a conta e ligar a tela "Editar conta"
-- [ ] Guardar o token no aparelho para manter o login ao reabrir o app
-- [ ] Filtrar a busca pela categoria tocada na home (a API já aceita `categoria_id`)
-- [ ] Upload de fotos de produtos e da loja
-- [ ] Atualizar os pedidos em tempo real (hoje é preciso puxar a tela)
-- [ ] Constraints de chave estrangeira no banco
